@@ -1,0 +1,19 @@
+[Unit]
+Description=CapsulaBuilder MCP Spine (mcp-bridge :8081)
+After=network.target
+After=kiln-boot-gate.service
+Wants=kiln-boot-gate.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/hatch/workspace/repos/CapsulaBuilder/artifacts/mcp-bridge
+Environment=MCP_SPINE_PORT=8081
+ExecStartPre=/bin/sleep 20
+ExecStart=/usr/bin/node src/index.mjs
+Restart=always
+RestartSec=5
+StandardOutput=append:/home/hatch/workspace/.capsula-spine.log
+StandardError=append:/home/hatch/workspace/.capsula-spine.log
+
+[Install]
+WantedBy=multi-user.target
