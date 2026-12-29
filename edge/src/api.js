@@ -4,6 +4,7 @@
  * for local development or before KV is provisioned.
  */
 import { json } from "./lib/http.js";
+import { runAiChain, configuredProviders, getBudgetStatus, AiUnavailableError } from "./lib/providers.js";
 import { STARTER_TEMPLATES, SEEDED_DEMO_PROJECT } from "./templates.js";
 
 const PROJECTS_KEY = "mb:projects:v1";
@@ -127,55 +128,20 @@ function cookieHeader(name, value, { maxAge = 604800, secure = true } = {}) {
   return parts.join("; ");
 }
 
-// ── AI helper (gated behind OPENAI_API_KEY or XAI_API_KEY) ───────────────────
+// ── AI helper (provider chain: Gemini → Workers AI → Groq → OpenRouter → OpenAI → xAI) ──
 
-function getAiConfig(env) {
-  if (env.OPENAI_API_KEY) {
-    return {
-      provider: "openai",
-      apiKey: env.OPENAI_API_KEY,
-      baseUrl: (env.CF_AI_GATEWAY_URL || "https://api.openai.com/v1").replace(/\/+$/, ""),
-      model: env.AI_MODEL || "gpt-4o-mini",
-    };
-  }
-  if (env.XAI_API_KEY) {
-    return {
-      provider: "xai",
-      apiKey: env.XAI_API_KEY,
-      baseUrl: (env.CF_AI_GATEWAY_URL || "https://api.x.ai/v1").replace(/\/+$/, ""),
-      model: env.AI_MODEL || "grok-3-mini",
-    };
-  }
-  return null;
+async function callAiJson(env, systemPrompt, userPrompt) {
+  const result = await runAiChain(env, {
+    system: systemPrompt,
+    messages: [{ role: "user", content: userPrompt }],
+    json: true,
+  });
+  return result.json;
 }
 
-const AI_MISSING_MESSAGE =
-  "AI generation is not configured yet. Add OPENAI_API_KEY or XAI_API_KEY as a Cloudflare Worker secret to enable AI features. You can still build right away using the starter templates.";
-
-async function callAiJson(aiCfg, systemPrompt, userPrompt) {
-  const res = await fetch(`${aiCfg.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${aiCfg.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: aiCfg.model,
-      temperature: 0.3,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-    }),
-  });
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`AI provider returned ${res.status}: ${errText.slice(0, 160)}`);
-  }
-  const data = await res.json();
-  const content = data?.choices?.[0]?.message?.content || "{}";
-  return JSON.parse(content);
+async function callAiText(env, systemPrompt, messages) {
+  const result = await runAiChain(env, { system: systemPrompt, messages, json: false });
+  return result.text;
 }
 
 function sseError(message, cors) {
@@ -217,7 +183,6 @@ export async function handleApi(request, env, cors) {
   const path = url.pathname.replace(/\/+$/, "") || "/";
   const method = request.method.toUpperCase();
   const isHttps = url.protocol === "https:";
-  const aiCfg = getAiConfig(env);
 
   // 1. Health
   if (path === "/api/health" && method === "GET") {
@@ -227,7 +192,8 @@ export async function handleApi(request, env, cors) {
         status: "ok",
         service: "MonadBuilder+ Edge API",
         storage: env.APP_KV ? "kv" : "memory",
-        aiConfigured: Boolean(aiCfg),
+        aiConfigured: configuredProviders(env).length > 0,
+        aiProviders: configuredProviders(env),
         authConfigured: Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && env.SESSION_SECRET),
       },
       200,
@@ -542,15 +508,28 @@ export async function handleApi(request, env, cors) {
 
   // 8. AI endpoints (gated behind OPENAI_API_KEY / XAI_API_KEY)
   if (path === "/api/ai/budget" && method === "GET") {
+    const status = await getBudgetStatus(env);
     return json(
       {
         ok: true,
-        configured: Boolean(aiCfg),
-        provider: aiCfg?.provider ?? null,
-        usedUsd: 0,
-        limitUsd: 10,
-        remainingUsd: 10,
-        pct: 0,
+        configured: status.configuredProviders.length > 0,
+        // Provider names only — keys are never included.
+        configuredProviders: status.configuredProviders,
+        providerOrder: status.order,
+        providers: status.providers.map((p) => ({
+          name: p.name,
+          configured: p.configured,
+          model: p.model,
+          usedToday: p.usedToday,
+          dailyLimit: p.dailyLimit,
+        })),
+        callCount: status.callCount,
+        limit: status.limit,
+        remaining: status.remaining,
+        warnThreshold: status.warnThreshold,
+        secondsUntilReset: status.secondsUntilReset,
+        storage: status.storage,
+        day: status.day,
       },
       200,
       cors,
@@ -564,22 +543,13 @@ export async function handleApi(request, env, cors) {
   }
 
   if (path === "/api/ai/chat" && method === "POST") {
-    if (!aiCfg) return sseError(AI_MISSING_MESSAGE, cors);
     const body = await request.json().catch(() => ({}));
     try {
-      const res = await fetch(`${aiCfg.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiCfg.apiKey}` },
-        body: JSON.stringify({
-          model: aiCfg.model,
-          messages: [
-            { role: "system", content: `You are the MonadBuilder+ assistant. ${body.context || ""}` },
-            ...(Array.isArray(body.messages) ? body.messages : []),
-          ],
-        }),
-      });
-      const data = await res.json();
-      const text = data?.choices?.[0]?.message?.content || "No response from AI provider.";
+      const text = await callAiText(
+        env,
+        `You are the MonadBuilder+ assistant. ${body.context || ""}`,
+        Array.isArray(body.messages) ? body.messages : [],
+      );
       const sse = `data: ${JSON.stringify({ content: text })}\n\ndata: ${JSON.stringify({ done: true })}\n\n`;
       return new Response(sse, {
         status: 200,
@@ -591,22 +561,13 @@ export async function handleApi(request, env, cors) {
   }
 
   if ((path === "/api/ai/analyze" || path === "/api/ai/audit-dapp") && method === "POST") {
-    if (!aiCfg) return sseError(AI_MISSING_MESSAGE, cors);
     const body = await request.json().catch(() => ({}));
     try {
-      const res = await fetch(`${aiCfg.baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${aiCfg.apiKey}` },
-        body: JSON.stringify({
-          model: aiCfg.model,
-          messages: [
-            { role: "system", content: `Analyze the user's ${body.type || "dapp"} concisely.` },
-            { role: "user", content: String(body.data || "") },
-          ],
-        }),
-      });
-      const data = await res.json();
-      const text = data?.choices?.[0]?.message?.content || "Analysis unavailable.";
+      const text = await callAiText(
+        env,
+        `Analyze the user's ${body.type || "dapp"} concisely.`,
+        [{ role: "user", content: typeof body.data === "string" ? body.data : JSON.stringify({ projectName: body.projectName, components: body.components, data: body.data }) }],
+      );
       const sse = `data: ${JSON.stringify({ content: text })}\n\ndata: ${JSON.stringify({ done: true })}\n\n`;
       return new Response(sse, {
         status: 200,
@@ -618,31 +579,29 @@ export async function handleApi(request, env, cors) {
   }
 
   if (path === "/api/ai/build-dapp" && method === "POST") {
-    if (!aiCfg) return json({ ok: false, error: AI_MISSING_MESSAGE }, 503, cors);
     const body = await request.json().catch(() => ({}));
     try {
-      const result = await callAiJson(
-        aiCfg,
+      const result = await callAiJson(env,
         'Return JSON: { "name": string, "description": string, "enrichedPrompt": string, "components": [{ "id": string, "type": "hero-section"|"heading"|"paragraph"|"button"|"card"|"stats-row"|"dao-vote"|"nft-gallery"|"learn-card"|"quiz-widget"|"reward-badge"|"wallet-connect"|"token-swap"|"token-balance"|"price-chart", "props": object, "order": number }] }',
         String(body.prompt || body.idea || ""),
       );
       return json({ ok: true, projectName: result.projectName || result.name || "AI Generated App", warnings: [], ...result }, 200, cors);
     } catch (err) {
+      if (err instanceof AiUnavailableError) return json({ ok: false, error: err.message, reason: err.reason }, 503, cors);
       return json({ ok: false, error: String(err?.message || err) }, 502, cors);
     }
   }
 
   if ((path === "/api/ai/generate-component" || path === "/api/ai/refine-dapp" || path === "/api/ai/script") && method === "POST") {
-    if (!aiCfg) return json({ ok: false, error: AI_MISSING_MESSAGE }, 503, cors);
     const body = await request.json().catch(() => ({}));
     try {
-      const result = await callAiJson(
-        aiCfg,
+      const result = await callAiJson(env,
         "Return valid JSON matching the requested MonadBuilder+ schema.",
         JSON.stringify(body),
       );
       return json({ ok: true, warnings: [], ...result }, 200, cors);
     } catch (err) {
+      if (err instanceof AiUnavailableError) return json({ ok: false, error: err.message, reason: err.reason }, 503, cors);
       return json({ ok: false, error: String(err?.message || err) }, 502, cors);
     }
   }

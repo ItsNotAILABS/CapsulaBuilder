@@ -151,3 +151,39 @@ The former Replit agent's work is treated as imported implementation history. Gi
 - no hosted agent is treated as the source of truth.
 
 The system must remain operable even when a development platform, model provider, RPC provider, or individual agent disappears.
+
+## AI providers for /api/ai/* (free tiers first)
+
+The Cloudflare Worker (`edge/src/lib/providers.js`) serves the app's AI endpoints through a provider chain. It skips providers that are not configured and falls back to the next one on an error, timeout, or 429. The friendly 503 is returned only when no provider can answer. A per-UTC-day request budget is kept in `APP_KV` (or in memory when KV is not bound) so free tiers are not burned. `GET /api/ai/budget` reports which providers are configured, by name only.
+
+| Order | Provider | Credential | Default model | Where to get it |
+|---|---|---|---|---|
+| 1 | Google Gemini (free tier) | `GEMINI_API_KEY` | `gemini-helium` | https://aistudio.google.com/apikey |
+| 2 | Cloudflare Workers AI (free daily allocation) | `[ai] binding = "AI"` in `edge/wrangler.toml`, no key | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | Enabled by the binding on deploy |
+| 3 | Groq (free tier) | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | https://console.groq.com/keys |
+| 4 | OpenRouter (free `:free` models) | `OPENROUTER_API_KEY` | `nvidia/nemotron-3.5-super-vl:free` | https://openrouter.ai/settings/keys |
+| 5 | OpenAI | `OPENAI_API_KEY` | `gpt-4o-mini` | https://platform.openai.com/api-keys |
+| 6 | xAI | `XAI_API_KEY` | `grok-3-mini` | https://console.x.ai |
+
+One free key is enough. Gemini is the recommended first key.
+
+Set secrets from the `edge/` directory (each command prompts for the value; never commit keys):
+
+```bash
+cd edge
+npx wrangler secret put GEMINI_API_KEY
+npx wrangler secret put GROQ_API_KEY
+npx wrangler secret put OPENROUTER_API_KEY
+# optional paid fallbacks
+npx wrangler secret put OPENAI_API_KEY
+npx wrangler secret put XAI_API_KEY
+```
+
+Optional non-secret vars (in `[vars]` or the dashboard):
+
+- `AI_PROVIDER_ORDER`: comma-separated override, e.g. `groq,gemini,workers-ai,openrouter,openai,xai`
+- `GEMINI_MODEL`, `WORKERS_AI_MODEL`, `GROQ_MODEL`, `OPENROUTER_MODEL`, `OPENAI_MODEL`, `XAI_MODEL`: model overrides
+- `AI_DAILY_REQUEST_LIMIT`: total AI requests per UTC day (default 500)
+- `AI_DAILY_LIMIT_GEMINI` (200), `AI_DAILY_LIMIT_WORKERS_AI` (300), `AI_DAILY_LIMIT_GROQ` (500), `AI_DAILY_LIMIT_OPENROUTER` (45), `AI_DAILY_LIMIT_OPENAI` (200), `AI_DAILY_LIMIT_XAI` (200)
+
+For local testing, put keys in `edge/.dev.vars` (git-ignored) as `GEMINI_API_KEY=...` and run `npx wrangler dev` from `edge/`.

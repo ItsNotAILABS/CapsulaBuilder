@@ -122,7 +122,7 @@ export default function Preview() {
         <button
           onClick={runAudit}
           disabled={auditing || project.components.length === 0}
-          className="bg-black/70 backdrop-blur border border-violet-500/40 text-violet-300 text-xs px-3 py-2 rounded-full font-medium shadow-[0_0_12px_rgba(139,92,246,0.2)] flex items-center gap-1.5 hover:bg-violet-500/10 hover:border-violet-500/60 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+          className="min-h-11 bg-black/70 backdrop-blur border border-violet-500/40 text-violet-300 text-xs px-3 py-2 rounded-full font-medium shadow-[0_0_12px_rgba(139,92,246,0.2)] flex items-center gap-1.5 hover:bg-violet-500/10 hover:border-violet-500/60 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {auditing ? (
             <><Loader2 className="w-3.5 h-3.5 animate-spin" /> Auditing…</>
@@ -233,19 +233,30 @@ export default function Preview() {
         </footer>
       </main>
 
-      {/* AI Audit slide-in panel */}
+      {/* AI Audit bottom sheet (slides up; swipe down on the handle to dismiss) */}
       <AnimatePresence>
         {auditOpen && (
           <motion.div
             key="audit-panel"
-            initial={{ x: "100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "100%" }}
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className="fixed top-0 right-0 bottom-0 w-full max-w-[420px] z-40 flex flex-col bg-[#0d0d14]/97 backdrop-blur-2xl border-l border-white/10 shadow-2xl"
+            drag="y"
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.6 }}
+            onDragEnd={(_, info) => { if (info.offset.y > 90 || info.velocity.y > 600) setAuditOpen(false); }}
+            role="dialog"
+            aria-label="AI dApp Audit"
+            className="fixed inset-x-0 bottom-0 mx-auto w-full max-w-2xl h-[78vh] z-40 flex flex-col rounded-t-2xl bg-[#0d0d14]/97 backdrop-blur-2xl border border-white/10 border-b-0 shadow-[0_-20px_60px_rgba(0,0,0,0.6)]"
           >
+            {/* Drag handle */}
+            <div className="shrink-0 pt-2 pb-1 cursor-grab active:cursor-grabbing touch-none" aria-hidden="true">
+              <div className="mx-auto h-1.5 w-12 rounded-full bg-white/25" />
+            </div>
+
             {/* Panel header */}
-            <div className="flex items-center gap-3 px-5 py-4 border-b border-white/[0.07] shrink-0">
+            <div className="flex items-center gap-3 px-5 py-3 border-b border-white/[0.07] shrink-0">
               <div className="w-8 h-8 rounded-xl bg-violet-500/20 flex items-center justify-center">
                 <Sparkles className="w-4 h-4 text-violet-400" />
               </div>
@@ -262,9 +273,10 @@ export default function Preview() {
               )}
               <button
                 onClick={() => setAuditOpen(false)}
-                className="text-white/20 hover:text-white/60 transition-colors ml-1"
+                aria-label="Close audit"
+                className="min-w-11 min-h-11 flex items-center justify-center rounded-lg text-white/50 hover:text-white hover:bg-white/10 transition-colors ml-1"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
