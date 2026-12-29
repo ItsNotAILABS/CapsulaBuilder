@@ -5,15 +5,15 @@ import { pgTable, serial, text, timestamp, boolean } from "drizzle-orm/pg-core";
  * for AI agents that hold and transact MON autonomously, and for learners who earn
  * rewards by completing education modules.
  *
- * Private keys are stored as plaintext here for hackathon/testnet purposes.
- * In production: encrypt with KMS before storage.
+ * Private keys are NOT persisted on the server; generated keys are returned
+ * once to the client for backup and stored as null in the database.
  */
 export const walletsTable = pgTable("wallets", {
   id:          serial("id").primaryKey(),
   label:       text("label").notNull(),               // "Alice's Wallet", "THESIS Agent", "Learner #42"
   role:        text("role").notNull().default("user"), // "user" | "agent" | "learner" | "educator"
   address:     text("address").notNull().unique(),
-  privateKey:  text("private_key").notNull(),
+  privateKey:  text("private_key"),
   mnemonic:    text("mnemonic"),                       // optional — shown to user once for backup
   balanceCache: text("balance_cache"),                 // last known MON balance (string, wei)
   balanceFetchedAt: timestamp("balance_fetched_at"),

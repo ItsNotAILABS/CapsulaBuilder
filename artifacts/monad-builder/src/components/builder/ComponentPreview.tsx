@@ -45,7 +45,11 @@ export function ComponentPreview({
   return (
     <div 
       onClick={onSelect}
-      className={`relative group p-4 rounded-lg border-2 transition-all cursor-pointer bg-white/[0.02] ${
+      role="button"
+      tabIndex={0}
+      aria-label={`Edit ${component.type.replace('-', ' ')}. Tap to open the editor.`}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(); } }}
+      className={`relative group p-4 touch-manipulation rounded-lg border-2 transition-all cursor-pointer bg-white/[0.02] ${
         isSelected ? 'border-primary shadow-[0_0_15px_rgba(131,110,249,0.2)]' : 'border-transparent hover:border-white/10'
       }`}
     >
@@ -55,28 +59,31 @@ export function ComponentPreview({
           <span>{component.type.replace('-', ' ')}</span>
         </div>
         
-        {/* Controls - visible on hover or when selected */}
-        <div className={`flex items-center gap-1 bg-black/60 rounded border border-white/10 p-1 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}>
+        {/* Controls - always visible (no hover-only controls), 44px tap targets */}
+        <div className="flex items-center gap-1 bg-black/60 rounded-lg border border-white/10 p-0.5">
           <button 
             onClick={onMoveUp} 
             disabled={isFirst}
-            className="p-1 hover:bg-white/10 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Move up"
+            className="min-w-11 min-h-11 flex items-center justify-center hover:bg-white/10 rounded-md disabled:opacity-30 disabled:cursor-not-allowed text-white/70"
           >
-            <ChevronUp className="w-3 h-3" />
+            <ChevronUp className="w-4 h-4" />
           </button>
           <button 
             onClick={onMoveDown} 
             disabled={isLast}
-            className="p-1 hover:bg-white/10 rounded disabled:opacity-30 disabled:cursor-not-allowed"
+            aria-label="Move down"
+            className="min-w-11 min-h-11 flex items-center justify-center hover:bg-white/10 rounded-md disabled:opacity-30 disabled:cursor-not-allowed text-white/70"
           >
-            <ChevronDown className="w-3 h-3" />
+            <ChevronDown className="w-4 h-4" />
           </button>
-          <div className="w-px h-3 bg-white/20 mx-1" />
+          <div className="w-px h-5 bg-white/20 mx-0.5" />
           <button 
             onClick={onDelete}
-            className="p-1 hover:bg-destructive/20 text-destructive rounded"
+            aria-label="Delete component"
+            className="min-w-11 min-h-11 flex items-center justify-center hover:bg-destructive/20 text-destructive rounded-md"
           >
-            <X className="w-3 h-3" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       </div>

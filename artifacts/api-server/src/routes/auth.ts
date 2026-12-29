@@ -246,9 +246,9 @@ router.post("/google", async (req: Request, res: Response): Promise<void> => {
 });
 
 router.get("/me", (req: Request, res: Response): void => {
-  const user = req.session.user;
+  const user = req.session?.user ?? null;
   if (!user) {
-    res.status(401).json({ authenticated: false });
+    res.status(401).json({ authenticated: false, user: null });
     return;
   }
   res.json({ authenticated: true, user });

@@ -64,8 +64,8 @@ router.post("/wallets/generate", async (req, res): Promise<void> => {
       label:      body.data.label,
       role:       body.data.role,
       address:    wallet.address,
-      privateKey: wallet.privateKey,
-      mnemonic:   wallet.mnemonic?.phrase ?? null,
+      privateKey: null,
+      mnemonic:   null,
       notes:      body.data.notes ?? null,
     })
     .returning();
@@ -75,9 +75,9 @@ router.post("/wallets/generate", async (req, res): Promise<void> => {
     label:       saved.label,
     role:        saved.role,
     address:     saved.address,
-    // Return private key ONCE on creation so the user can save it
-    privateKey:  saved.privateKey,
-    mnemonic:    saved.mnemonic,
+    // Return private key ONCE on creation (not stored in DB) so the user can back it up
+    privateKey:  wallet.privateKey,
+    mnemonic:    wallet.mnemonic?.phrase ?? null,
     balance:     "0.0",
     faucetUrl:   "https://faucet.monad.xyz",
     explorerUrl: `https://testnet.monadexplorer.com/address/${saved.address}`,

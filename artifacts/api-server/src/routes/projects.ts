@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, desc } from "drizzle-orm";
-import { db, projectsTable } from "@workspace/db";
+import { db, projectsTable, templatesTable } from "@workspace/db";
 import {
   CreateProjectBody,
   GetProjectParams,
@@ -34,13 +34,24 @@ router.post("/projects", async (req, res): Promise<void> => {
     return;
   }
 
+  let initialComponents: typeof projectsTable.$inferInsert.components = [];
+  if (parsed.data.templateId != null) {
+    const [tpl] = await db
+      .select()
+      .from(templatesTable)
+      .where(eq(templatesTable.id, parsed.data.templateId));
+    if (tpl && Array.isArray(tpl.components)) {
+      initialComponents = tpl.components;
+    }
+  }
+
   const [project] = await db
     .insert(projectsTable)
     .values({
       name: parsed.data.name,
       description: parsed.data.description ?? "",
       templateId: parsed.data.templateId ?? null,
-      components: [],
+      components: initialComponents,
       theme: { primaryColor: "#836EF9", backgroundColor: "#0a0a0f", fontFamily: "Inter" },
       status: "draft",
     })

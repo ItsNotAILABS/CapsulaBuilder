@@ -14,6 +14,20 @@ command = "cd .. && CI=1 pnpm install --filter=@workspace/monad-builder... --fro
 directory = "../artifacts/monad-builder/dist/public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/health", "/agents", "/synthetic/*", "/v1/*", "/agent/*", "/proxy/*"]
+
+# Workers KV for persisting projects on the edge.
+# Replace placeholder IDs after creating the namespace:
+#   npx wrangler kv namespace create APP_KV
+[[kv_namespaces]]
+binding = "APP_KV"
+id = "REPLACE_WITH_APP_KV_NAMESPACE_ID"
+preview_id = "REPLACE_WITH_APP_KV_PREVIEW_ID"
+
+# Cloudflare Workers AI (free daily allocation, no API key needed).
+# Used by the /api/ai/* provider chain. If the binding is absent, Workers AI is skipped.
+[ai]
+binding = "AI"
 
 [vars]
 PUBLIC_APP_URL = "https://monados.medinatechlabs.net"
@@ -27,10 +41,31 @@ EDGE_REGION_HINT = "auto"
 # Configure non-recursive upstreams as Worker service bindings or distinct origins.
 # Never point API_ORIGIN or THESIS_ORIGIN back to PUBLIC_APP_URL.
 # Required encrypted values belong in Cloudflare Secrets, never in this file:
+#   SESSION_SECRET         (required for signed auth cookies)
+#   GITHUB_CLIENT_ID       (optional, enables GitHub sign-in)
+#   GITHUB_CLIENT_SECRET   (optional, enables GitHub sign-in)
 #   SYNTHETIC_RUN_TOKEN
 #   ETHEREUM_RPC_URL
-# Optional encrypted values:
-#   OPENAI_API_KEY, CF_AI_GATEWAY_URL, XAI_API_KEY, ANTHROPIC_API_KEY
+# Optional AI secrets for /api/ai/*. The provider chain tries them in this order and
+# falls back automatically on a missing key, error, timeout, or 429:
+#   1. GEMINI_API_KEY      Google Gemini free tier (https://aistudio.google.com/apikey)      model gemini-helium
+#   2. (Workers AI)        [ai] binding above, no key                                      model @cf/meta/llama-3.3-70b-instruct-fp8-fast
+#   3. GROQ_API_KEY        Groq free tier (https://console.groq.com/keys)                  model llama-3.3-70b-versatile
+#   4. OPENROUTER_API_KEY  OpenRouter free models (https://openrouter.ai/settings/keys)     model nvidia/nemotron-3.5-super-vl:free
+#   5. OPENAI_API_KEY      OpenAI (paid)
+#   6. XAI_API_KEY         xAI (paid)
+# Set a secret from edge/:
+#   npx wrangler secret put GEMINI_API_KEY
+#   npx wrangler secret put GROQ_API_KEY
+#   npx wrangler secret put OPENROUTER_API_KEY
+# Optional plain vars (not secrets):
+#   AI_PROVIDER_ORDER        e.g. "groq,gemini,workers-ai" to change the order
+#   GEMINI_MODEL, WORKERS_AI_MODEL, GROQ_MODEL, OPENROUTER_MODEL, OPENAI_MODEL, XAI_MODEL
+#   AI_DAILY_REQUEST_LIMIT   total AI requests per UTC day (default 500)
+#   AI_DAILY_LIMIT_GEMINI, AI_DAILY_LIMIT_WORKERS_AI, AI_DAILY_LIMIT_GROQ,
+#   AI_DAILY_LIMIT_OPENROUTER, AI_DAILY_LIMIT_OPENAI, AI_DAILY_LIMIT_XAI
+#   CF_AI_GATEWAY_URL (OpenAI base URL override)
+# Other optional: ANTHROPIC_API_KEY
 
 [triggers]
 crons = ["*/30 * * * *"]
