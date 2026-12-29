@@ -152,7 +152,7 @@ export default function Home() {
       <Navbar />
 
       {/* Hero */}
-      <main className="flex-1 flex flex-col items-center justify-center pt-20 pb-32 px-4 relative z-10">
+      <main className="flex-1 flex flex-col items-center justify-center pt-12 sm:pt-20 pb-24 sm:pb-32 px-4 relative z-10 w-full overflow-x-hidden">
 
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-primary/20 blur-[150px] rounded-full pointer-events-none" />
 
@@ -160,14 +160,14 @@ export default function Home() {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
-          className="max-w-4xl mx-auto text-center"
+          className="w-full max-w-4xl mx-auto text-center"
         >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 text-sm mb-8">
+          <div className="inline-flex flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-white/80 text-xs sm:text-sm mb-6 sm:mb-8 max-w-full">
             <Zap className="w-4 h-4 text-primary" />
             <span>Build it. Govern it. Ship it on Monad — Chain ID {MONAD_NETWORK.chainId}</span>
           </div>
 
-          <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight mb-6 text-white leading-tight">
+          <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-tight mb-6 text-white leading-tight break-words">
             MonadBuilder<span className="text-primary">+</span>
           </h1>
 
@@ -186,21 +186,21 @@ export default function Home() {
           <div className="max-w-2xl mx-auto mb-10">
             <div className="relative group">
               <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/40 to-violet-500/40 rounded-xl blur opacity-60 group-hover:opacity-100 transition-opacity" />
-              <div className="relative flex items-center bg-black/80 border border-white/10 rounded-xl overflow-hidden">
-                <Sparkles className="w-5 h-5 text-primary/60 ml-4 shrink-0" />
+              <div className="relative flex flex-col sm:flex-row sm:items-center bg-black/80 border border-white/10 rounded-xl overflow-hidden">
+                <div className="flex items-center flex-1 min-w-0"><Sparkles className="w-5 h-5 text-primary/60 ml-3 sm:ml-4 shrink-0" />
                 <input
                   type="text"
                   value={idea}
                   onChange={(e) => setIdea(e.target.value)}
                   onKeyDown={handleIdeaKey}
                   placeholder="Describe your dApp idea and AI will build it…"
-                  className="flex-1 bg-transparent text-white placeholder-white/25 px-3 py-4 text-base outline-none"
+                  className="flex-1 min-w-0 w-full bg-transparent text-white placeholder-white/25 px-3 py-3.5 sm:py-4 text-sm sm:text-base outline-none"
                   disabled={building}
-                />
+                /></div>
                 <button
                   onClick={handleBuildDapp}
                   disabled={!idea.trim() || building}
-                  className="m-2 px-5 py-2.5 bg-primary hover:bg-primary/80 disabled:opacity-40 text-white font-bold rounded-lg text-sm transition-colors flex items-center gap-2 shrink-0"
+                  className="m-2 mt-0 sm:mt-2 px-5 py-2.5 bg-primary hover:bg-primary/80 disabled:opacity-40 text-white font-bold rounded-lg text-sm transition-colors flex items-center justify-center gap-2 shrink-0"
                 >
                   {building ? (
                     <><Loader2 className="w-4 h-4 animate-spin" /> Building…</>
@@ -273,14 +273,14 @@ export default function Home() {
                   <Rocket className="w-5 h-5 text-primary" />
                 </div>
                 <div className="flex-1 text-left min-w-0">
-                  <div className="text-sm font-bold text-white">MonadBuilder+ Protocol — Live Demo</div>
+                  <div className="text-sm font-bold text-white">MonadBuilder+ — Interactive Demo</div>
                   <div className="text-xs text-white/40 mt-0.5">
-                    This app, built with this app, deployed on Monad. The recursive proof.
+                    Try a working Community Poll preview built with MonadBuilder+ starter components.
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 text-primary/60 group-hover:text-primary transition-colors shrink-0">
                   <div className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-                  <span className="text-xs font-mono">published</span>
+                  <span className="text-xs font-mono">preview</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </div>
               </div>
@@ -293,7 +293,7 @@ export default function Home() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.15 }}
-          className="mt-16 grid grid-cols-3 gap-6 max-w-3xl mx-auto"
+          className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 max-w-3xl mx-auto"
         >
           {[
             { icon: Cpu,   label: "Throughput", value: MONAD_NETWORK.tps + " TPS", color: "text-primary" },

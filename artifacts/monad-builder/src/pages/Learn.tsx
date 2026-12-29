@@ -151,7 +151,7 @@ function WalletPanel() {
               <h3 className="font-bold text-white mb-1">New to crypto? Start here.</h3>
               <p className="text-sm text-white/50 mb-4">
                 We generate a free Monad Testnet wallet for you — no MetaMask, no downloads, no seed phrases to memorize right now.
-                Complete lessons to earn real testnet MON directly to this address.
+                Complete lessons to track your progress and earn practice badges. Need testnet MON? Use the official Monad faucet below.
               </p>
               <Button onClick={generate} disabled={loading} className="gap-2">
                 {loading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Generating…</> : <><Key className="w-4 h-4" /> Generate My Wallet — It's Free</>}
@@ -257,7 +257,7 @@ function ModuleCard({ module, index }: { module: typeof MODULES[0]; index: numbe
               </div>
             </div>
             <div className="text-right shrink-0">
-              <div className="text-xs text-amber-400/60 font-mono">Earn</div>
+              <div className="text-xs text-amber-400/60 font-mono">Practice</div>
               <div className="text-base font-bold text-amber-400 font-mono">{module.reward}</div>
               <ChevronRight className={`w-4 h-4 text-white/20 ml-auto mt-1 transition-transform ${open ? "rotate-90" : ""}`} />
             </div>
@@ -313,10 +313,10 @@ function ModuleCard({ module, index }: { module: typeof MODULES[0]; index: numbe
                     ) : isCorrect ? (
                       <div className="space-y-2">
                         <div className="p-3 rounded-xl bg-green-500/10 border border-green-500/20 text-green-400 text-sm flex items-center gap-2">
-                          <Trophy className="w-4 h-4" /> Correct! You earned <strong>{module.reward}</strong>
+                          <Trophy className="w-4 h-4" /> Correct! Quiz passed (<strong>{module.reward}</strong> practice badge)
                         </div>
                         <Button className="w-full gap-2" onClick={() => setStep("done")}>
-                          <CheckCircle className="w-4 h-4" /> Claim Reward & Complete Module
+                          <CheckCircle className="w-4 h-4" /> Complete Module
                         </Button>
                       </div>
                     ) : (
@@ -337,7 +337,7 @@ function ModuleCard({ module, index }: { module: typeof MODULES[0]; index: numbe
                     <div className="text-5xl">🏆</div>
                     <div className="font-bold text-white">Module Complete!</div>
                     <div className="text-sm text-white/50">
-                      <span className="text-amber-400 font-mono font-bold">{module.reward}</span> reward sent to your wallet
+                      Marked complete locally (<span className="text-amber-400 font-mono font-bold">{module.reward}</span> practice badge). No on-chain reward was sent.
                     </div>
                     <Link href="/dashboard">
                       <Button variant="outline" className="gap-2 mt-2">

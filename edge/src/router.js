@@ -6,6 +6,7 @@ import { runNomos } from "./agents/nomos.js";
 import { runXpost } from "./agents/xpost.js";
 import { runHorizon } from "./agents/horizon.js";
 import { runSyntheticCanary } from "./synthetic.js";
+import { handleApi } from "./api.js";
 
 const AGENTS={seatbelt:runSeatbelt,signals:runSignals,nomos:runNomos,x:runXpost,xpost:runXpost,horizon:runHorizon,agent:runHorizon};
 
@@ -15,10 +16,13 @@ export default {
     if(request.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
     const url=new URL(request.url); const path=url.pathname.replace(/\/+$/,"")||"/"; const meta=edgeMeta(request,env); const colo=meta.edge.colo;
     try{
-      if(path==="/"||path==="/health"){
+      if(path==="/api"||path.startsWith("/api/")){
+        return await handleApi(request,env,cors);
+      }
+      if(path==="/health"){
         let originOk=null;
         try{const ping=await originFetch(env,"/health",{colo}); originOk=ping.ok;}catch{originOk=false;}
-        return json({schema:"monadbuilder.edge.health.v1",ok:true,...meta,agents:Object.keys(AGENTS),origin_reachable:originOk,routes:["GET /health","GET /agents","GET /synthetic/status","POST /synthetic/run","POST /v1/run","POST /agent/seatbelt","POST /agent/signals","POST /agent/nomos","POST /agent/x","POST /agent/horizon"]},200,cors);
+        return json({schema:"monadbuilder.edge.health.v1",ok:true,...meta,agents:Object.keys(AGENTS),origin_reachable:originOk,routes:["GET /health","GET /api/health","GET /api/auth/me","GET /api/templates","GET /api/projects","POST /api/projects","GET /api/stats","GET /api/chain/block","GET /agents","GET /synthetic/status","POST /synthetic/run","POST /v1/run"]},200,cors);
       }
       if(path==="/agents") return json({schema:"monadbuilder.edge.agents.v1",...meta,agents:[{id:"seatbelt",path:"/agent/seatbelt",actions:["brief","morning","reject"]},{id:"signals",path:"/agent/signals",actions:["board","auto"]},{id:"nomos",path:"/agent/nomos",actions:["run","arena"]},{id:"x",path:"/agent/x",actions:["draft"]},{id:"horizon",path:"/agent/horizon",actions:["step"]}],architecture:{edge:"Cloudflare Workers",origin:"THESIS laws, desk, vault, receipts",browser:"Web Workers + STT",chain:"Monad + Ethereum L1 gateway"}},200,cors);
       if(path==="/synthetic/status"&&request.method==="GET"){
@@ -38,6 +42,7 @@ export default {
         const body=await request.json().catch(()=>({})); return json({schema:"monadbuilder.edge.run.v1",ok:true,...meta,result:await fn(env,body,colo)},200,cors);
       }
       if(path==="/proxy/brief"&&request.method==="GET") return json({ok:true,...meta,result:await runSeatbelt(env,{action:"brief"},colo)},200,cors);
+      if(env.ASSETS?.fetch) return env.ASSETS.fetch(request);
       return json({ok:false,error:"not found",path,...meta},404,cors);
     }catch(e){return json({ok:false,error:String(e.message||e),...meta},500,cors);}
   },

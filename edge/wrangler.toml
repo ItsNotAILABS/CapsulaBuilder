@@ -14,6 +14,15 @@ command = "cd .. && CI=1 pnpm install --filter=@workspace/monad-builder... --fro
 directory = "../artifacts/monad-builder/dist/public"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/health", "/agents", "/synthetic/*", "/v1/*", "/agent/*", "/proxy/*"]
+
+# Workers KV for persisting projects on the edge.
+# Replace placeholder IDs after creating the namespace:
+#   npx wrangler kv namespace create APP_KV
+[[kv_namespaces]]
+binding = "APP_KV"
+id = "REPLACE_WITH_APP_KV_NAMESPACE_ID"
+preview_id = "REPLACE_WITH_APP_KV_PREVIEW_ID"
 
 [vars]
 PUBLIC_APP_URL = "https://monados.medinatechlabs.net"
@@ -27,10 +36,13 @@ EDGE_REGION_HINT = "auto"
 # Configure non-recursive upstreams as Worker service bindings or distinct origins.
 # Never point API_ORIGIN or THESIS_ORIGIN back to PUBLIC_APP_URL.
 # Required encrypted values belong in Cloudflare Secrets, never in this file:
+#   SESSION_SECRET         (required for signed auth cookies)
+#   GITHUB_CLIENT_ID       (optional, enables GitHub sign-in)
+#   GITHUB_CLIENT_SECRET   (optional, enables GitHub sign-in)
 #   SYNTHETIC_RUN_TOKEN
 #   ETHEREUM_RPC_URL
-# Optional encrypted values:
-#   OPENAI_API_KEY, CF_AI_GATEWAY_URL, XAI_API_KEY, ANTHROPIC_API_KEY
+# Optional AI encrypted values (enables /api/ai/* generation):
+#   OPENAI_API_KEY, XAI_API_KEY, CF_AI_GATEWAY_URL, ANTHROPIC_API_KEY
 
 [triggers]
 crons = ["*/30 * * * *"]

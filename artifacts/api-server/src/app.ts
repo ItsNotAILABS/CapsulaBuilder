@@ -35,7 +35,11 @@ app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(session({
-  secret: process.env["SESSION_SECRET"] ?? "monadbuilder-dev-secret",
+  secret: (() => {
+    const s = process.env["SESSION_SECRET"];
+    if (!s) throw new Error("SESSION_SECRET environment variable is required");
+    return s;
+  })(),
   resave: false,
   saveUninitialized: false,
   cookie: {

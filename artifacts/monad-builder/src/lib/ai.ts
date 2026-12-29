@@ -136,7 +136,7 @@ export async function generateComponent(
     const data = await res.json();
     return data.ok ? data.component : null;
   } catch (err) {
-    if (err instanceof RateLimitError) throw err;
+    if (err instanceof RateLimitError || err instanceof Error) throw err;
     return null;
   }
 }
@@ -159,14 +159,16 @@ export async function buildDapp(prompt: string): Promise<BuildDappResult | null>
       body: JSON.stringify({ prompt }),
     }));
     const data = await res.json();
-    return data.ok
-      ? {
-          projectName: data.projectName,
-          components: data.components,
-          warnings: data.warnings ?? [],
-          enrichedPrompt: data.enrichedPrompt,
-        }
-      : null;
+    if (!data.ok) {
+      if (data.error) throw new Error(data.error);
+      return null;
+    }
+    return {
+      projectName: data.projectName || data.name || "AI Generated App",
+      components: data.components ?? [],
+      warnings: data.warnings ?? [],
+      enrichedPrompt: data.enrichedPrompt,
+    };
   } catch (err) {
     if (err instanceof RateLimitError) throw err;
     return null;

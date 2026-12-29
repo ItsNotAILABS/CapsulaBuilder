@@ -201,8 +201,8 @@ export default function Builder() {
       const liveUrl = `${window.location.origin}/preview/${id}`;
       if (!contractAddress) {
         // No wallet — just show success toast and navigate
-        toast.success("🚀 Live on Monad Testnet!", {
-          description: liveUrl,
+        toast.success("Preview saved!", {
+          description: `Shareable preview ready (not deployed on-chain): ${liveUrl}`,
           duration: 8000,
           action: { label: "Open", onClick: () => setLocation(`/preview/${id}`) },
         });
@@ -363,7 +363,7 @@ export default function Builder() {
           </Button>
           <Button size="sm" onClick={handlePublish} disabled={isDeploying} className="gap-2 bg-primary hover:bg-primary/90">
             <Globe className="w-4 h-4" />
-            {isDeploying ? "Deploying…" : project.status === "published" ? "Redeploy" : "Deploy to Monad"}
+            {isDeploying ? "Saving…" : project.status === "published" ? "Update Preview" : "Save & Publish"}
           </Button>
         </div>
       </header>
